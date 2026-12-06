@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://2009malek11-source.github.io/LanguWay-Spanish/sitemap.xml

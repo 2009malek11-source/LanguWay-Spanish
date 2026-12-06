@@ -29,6 +29,7 @@
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     grid: D('M4 4h7v7H4z') + '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
     pen: D('M4 20l1-4 11-11 3 3L8 19z') + '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>',
+    mail: D('M3 6h18v12H3z') + '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/>',
     chat: D('M4 5h16v11H10l-5 4v-4H4z') + '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
     doc: D('M6 3h9l4 4v14H6z') + '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
     puzzle: D('M5 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H5z') + '<path d="M5 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H5z"/>',

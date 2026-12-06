@@ -3434,7 +3434,7 @@
   // ---------- pantalla de bienvenida ----------
   Sup.needsWelcome = () => !!(S.prog && !st().onboarded && !S.prog.placement && !(S.stats && S.stats().answered));
   function welcome() {
-    let native = st().native || '', others = new Set(st().known || []), level = st().startLevel || '', supLang = st().supLang || '';
+    let native = st().native || '', others = new Set(st().known || []), level = st().startLevel || '', supLang = st().supLang || '', ageBand = st().ageBand || '';
     const root = h('div', { class: 'welcome' });
     const box = h('div');
     root.append(
@@ -3460,6 +3460,8 @@
       // 4. nivel
       box.appendChild(h('section', { class: 'card' }, h('h2', null, '4. Your Spanish level · مستواك في الإسبانية'),
         h('div', { class: 'choices' }, [['cero', 'Beginner: I know no Spanish · مبتدئ تماماً', 'Start from the letters and numbers.'], ['medio', 'Intermediate: I know some Spanish · متوسط', 'Take a short test to find your place.'], ['avanzado', 'Advanced: I speak Spanish well · متقدّم', 'Take the test and start high.']].map(([c, n, d]) => h('label', { class: 'choice big' }, h('input', { type: 'radio', name: 'lvl', value: c, checked: level === c || null, onchange: () => { level = c; } }), h('span', null, h('strong', null, n), h('small', { style: 'display:block' }, d)))))));
+      // 5. edad (solo la franja): adapta el ritmo de estudio
+      box.appendChild(h('section', { class: 'card' }, h('h2', null, '5. Your age · عمرك · Tu edad'), h('p', { class: 'muted' }, 'We only keep your age range, to choose a study pace that suits you. · نحفظ الفئة العمرية فقط لنختار لك وتيرة دراسة مناسبة. · Solo guardamos tu franja de edad para elegir un ritmo de estudio adecuado.'), L.age.picker(ageBand, (id) => { ageBand = id; })));
       const err = h('p', { class: 'field-err', role: 'alert', id: 'wel-err' });
       box.append(err, h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn btn-primary', onclick: go }, 'Start · ابدأ · Empezar'), h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => finish({ native: '', known: [], supLang: 'none', startLevel: '' }, '#/') }, 'Skip · تخطَّ · Omitir')));
     };
@@ -3469,10 +3471,12 @@
       const sp = box.querySelector('input[name=sup]:checked'); if (sp) supLang = sp.value;
       if (!native) { err.textContent = 'Choose your main language. · اختر لغتك الأم.'; return; }
       if (!level) { err.textContent = 'Choose your level. · اختر مستواك.'; return; }
-      finish({ native, known: Array.from(others), supLang: supLang || Sup.recommend(native, Array.from(others)).lang, startLevel: level }, level === 'cero' ? '#/primeros-pasos' : '#/prueba-de-nivel');
+      if (!ageBand) { err.textContent = 'Choose your age range. · اختر فئتك العمرية.'; return; }
+      finish({ native, known: Array.from(others), supLang: supLang || Sup.recommend(native, Array.from(others)).lang, startLevel: level, ageBand }, level === 'cero' ? '#/primeros-pasos' : '#/prueba-de-nivel');
     };
     const finish = (o, dest) => {
       Object.assign(S.prog.settings, o, { onboarded: true });
+      if (o.ageBand) L.age.apply(o.ageBand);
       if (o.startLevel === 'cero') S.applyPlacement({ stage: 1, passedTop: 0, probes: [], date: Date.now() });
       S.markProg(); L.U.save(true); Sup.refresh(); location.hash = dest;
     };
@@ -3496,7 +3500,7 @@
   Sup.boot = () => { Sup.start(); };
   Sup.guard = (path) => {
     if (!Sup.needsWelcome()) return false;
-    if (/^\/(bienvenida|cuenta|verificar|instalar|acerca|configuracion|traductor)(\/|$)/.test(path)) return false;
+    if (/^\/(bienvenida|cuenta|verificar|instalar|acerca|configuracion|traductor|privacidad|terminos|reembolsos|cookies|contacto|eliminar-datos)(\/|$)/.test(path)) return false;
     location.replace('#/bienvenida'); return true;
   };
 })(window.LWS);
@@ -3545,10 +3549,13 @@
     }
     const hasLocal = !!(S.stats().answered || S.stats().words || S.prog.placement);
     const btn = h('button', { class: 'btn btn-primary', type: 'submit', style: 'width:100%' }, sign ? 'Sign In' : 'Create Account');
+    const legalF = sign ? null : L.legal.signupFields(form, null);
     form.appendChild(btn);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       formErr.hidden = true; ['username', 'password'].forEach((k) => f[k] && f[k].setErr(''));
+      let legalV = null;
+      if (legalF) { legalV = legalF.validate(); if (!legalV.ok) { formErr.hidden = false; formErr.textContent = legalV.msg; return; } }
       btn.disabled = true; btn.textContent = sign ? 'Signing in…' : 'Creating account…';
       let res;
       try {
@@ -3563,6 +3570,7 @@
         const first = L.$('.bad', form); first && first.focus();
         return;
       }
+      if (legalF && legalV) legalF.record(legalV);
       L.refreshAcct();
       L.toast(res.offline ? 'Signed in without internet. Sign in again when you are online to save your progress online.' : 'Welcome, ' + res.user.name + '!', 'ok', res.offline ? 5000 : 3000);
       location.hash = !sign && !S.prog.placement ? '#/prueba-de-nivel' : '#/';
@@ -3920,7 +3928,7 @@
     ['Principal', [['/', 'Inicio', 'home'], ['/aprender', 'Lecciones', 'book'], ['/progreso', 'Progreso', 'chart'], ['/traductor', 'Traductor', 'translate'], ['/configuracion', 'Configuración', 'gear']]],
     ['Estudiar', [['/libros', 'Libros de palabras', 'abc'], ['/repaso', 'Repaso diario', 'repeat'], ['/mi-plan', 'Mi plan de hoy', 'calendar'], ['/practica', 'Práctica libre', 'target']]],
     ['Herramientas', [['/vocabulario', 'Diccionario', 'search'], ['/gramatica', 'Gramática', 'puzzle'], ['/pronunciacion', 'Pronunciación', 'mic'], ['/asistente', 'Asistente', 'spark']]],
-    ['Cuenta', [['/cuenta', 'Mi perfil', 'user'], ['/certificados', 'Certificados', 'trophy'], ['/instalar', 'Instalar y compartir', 'download']]],
+    ['Cuenta', [['/cuenta', 'Mi perfil', 'user'], ['/certificados', 'Certificados', 'trophy'], ['/instalar', 'Instalar y compartir', 'download'], ['/contacto', 'Soporte y contacto', 'chat']]],
   ];
   L.GROUPS = GROUPS;
   L.NAV = GROUPS[0][1].map((x) => [x[0], x[1]]);
@@ -4036,7 +4044,8 @@
     const main = h('main', { id: 'main', tabindex: '-1' }, h('div', { class: 'wrap', id: 'view' }));
     const foot = h('footer', { class: 'site-footer' }, h('div', { class: 'wrap' },
       h('p', null, 'Languway Spanish: aprende español en español. Tu progreso se guarda en este dispositivo; haz copias de seguridad desde ', h('a', { href: '#/configuracion/datos' }, 'Configuración'), '.'),
-      h('p', null, 'Los certificados son de finalización emitidos por la plataforma; no son títulos oficiales.')));
+      h('p', null, 'Los certificados son de finalización emitidos por la plataforma; no son títulos oficiales.'),
+      L.legal.footer()));
     app.append(h('a', { class: 'skip', href: '#main', onclick: (e) => { e.preventDefault(); $('#main').focus(); } }, 'Saltar al contenido'), side, h('div', { class: 'shell' }, hdr, main, foot), gnav, drawer, back);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { toggleDrawer(false); const n = $('#notif'); if (n) n.classList.remove('open'); } });
     applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');

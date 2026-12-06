@@ -144,6 +144,7 @@
   }
   const text = (html) => { const d = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
   async function online(word, lang, btn) {
+    if (!(L.consent && L.consent.online())) { L.toast && L.toast('Activa las consultas en línea en «Cookies y consentimiento» para usar esta función.', 'warn', 5000); location.hash = '#/cookies'; return; }
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
     const j = await getJson('https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=' + encodeURIComponent(lang) + '&titles=' + encodeURIComponent(word.replace(/^(el|la|los|las)\s+/, '')));
     const pg = j && j.query && j.query.pages ? Object.values(j.query.pages)[0] : null;

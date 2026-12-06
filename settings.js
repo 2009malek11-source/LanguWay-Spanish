@@ -292,7 +292,19 @@
     add('privacidad', 'shield', 'Privacidad y créditos · Privacy · الخصوصية', 'Qué datos se guardan y cómo.', () => h('div', null,
       h('p', null, 'Languway Spanish no usa publicidad ni rastreadores y no carga código de terceros, salvo las fotos de las palabras, que se piden a Wikipedia/Wikimedia cuando hay conexión y se guardan en tu dispositivo (puedes desactivarlas en «Mi aprendizaje»). Sin cuenta, tu progreso se queda solo en este dispositivo. Si creas una cuenta, solo pedimos un nombre de usuario y una contraseña (nunca un correo): se guardan junto con tu progreso para que puedas continuar en otro teléfono. La contraseña se guarda cifrada y puedes borrar tu cuenta cuando quieras.'),
       h('p', null, 'Las voces que oyes son las de tu dispositivo. El micrófono solo se activa cuando pulsas «Grabar», y la grabación no sale de tu dispositivo.'),
-      h('p', { class: 'muted' }, 'Las lecciones, textos, ejercicios e historias son contenido original de Languway. Las fotos de las palabras vienen de Wikipedia/Wikimedia Commons con la licencia y el autor que se indican bajo cada foto; sin conexión se usa una ilustración integrada. Los certificados son de finalización de la plataforma y no son títulos oficiales.')));
+      h('p', { class: 'muted' }, 'Las lecciones, textos, ejercicios e historias son contenido original de Languway. Las fotos de las palabras vienen de Wikipedia/Wikimedia Commons con la licencia y el autor que se indican bajo cada foto; sin conexión se usa una ilustración integrada. Los certificados son de finalización de la plataforma y no son títulos oficiales.'),
+      h('div', { class: 'row' }, h('a', { class: 'btn btn-ghost', href: '#/cookies' }, 'Cookies y consentimiento'), h('a', { class: 'btn btn-ghost', href: '#/privacidad' }, 'Política de privacidad'), h('a', { class: 'btn btn-ghost', href: '#/eliminar-datos' }, 'Eliminar mis datos')),
+      L.legal.nav()));
+
+    // ===== Edad y ritmo de estudio =====
+    add('edad', 'calendar', 'Mi edad y ritmo · Age and pace · عمري ووتيرتي', 'Adapta el ritmo, la voz y el tamaño del texto a tu edad.', () => {
+      const box = h('div'); let sel = (L.age.current() || {}).id || '';
+      const note = h('p', { class: 'muted', 'aria-live': 'polite' });
+      const apply = h('button', { type: 'button', class: 'btn btn-primary', disabled: !sel || null, onclick: () => { if (L.age.apply(sel)) { L.toast('Ajustes aplicados.', 'ok'); note.textContent = 'Se han aplicado: ritmo, voz, tamaño de letra y límite de repaso. Puedes cambiarlos en las otras secciones.'; } } }, 'Aplicar los ajustes recomendados');
+      box.append(h('p', null, 'Solo guardamos tu franja de edad. El criterio para aprobar (75 %) es el mismo para todos.'),
+        L.age.picker(sel, (id) => { sel = id; apply.disabled = false; }), apply, note);
+      return box;
+    });
     return out;
   }
 

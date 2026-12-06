@@ -153,6 +153,7 @@
   // Devuelve { src, page, title } o null. Guarda el resultado (también los fallos) para no repetir peticiones.
   V.photoFor = async function (word, opts) {
     const key = bare(word); if (!key || banned().has(key)) return null;
+    if (!(L.consent && L.consent.online())) return null; // sin consentimiento no se hace ninguna consulta en línea
     const cache = lsGet('lws.ph', {});
     if (cache[key] !== undefined && !(opts && opts.search && cache[key] === 0 && !cache[key + '#s'])) return cache[key] || null;
     if (navigator.onLine === false) return null;
