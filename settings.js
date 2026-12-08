@@ -94,15 +94,15 @@
     add('cuenta', 'lock', 'Cuenta y seguridad · Account · الحساب', 'Usuario, sincronización, contraseña, cerrar sesión y eliminar la cuenta.', () => {
       const box = h('div');
       if (A.isGuest()) {
-        box.append(h('p', null, 'You are learning as a guest: your progress stays only on this device. Create an account (username + password, no email) to keep it online and use it on any phone.'),
+        box.append(h('p', null, 'You are learning as a guest: your progress stays only on this device. Create a LANGUWAY ID (e-mail + password) to keep it online and use it on any phone.'),
           h('div', { class: 'row' }, h('a', { class: 'btn btn-primary', href: '#/cuenta/crear' }, 'Create Account'), h('a', { class: 'btn btn-ghost', href: '#/cuenta/entrar' }, 'Sign In'), L.accountFlows.restoreAccountButton()));
         return box;
       }
       const u = A.user;
       const syncInfo = h('p', { class: 'muted', 'aria-live': 'polite' }, (A.hasCloud() ? '☁️ Saved online' : '⚠️ Not connected online: sign in again to sync') + (st().lastSync ? ' · ' + L.fmtDate(st().lastSync) : ''));
       box.append(
-        h('dl', { class: 'kv' }, h('dt', null, 'Username'), h('dd', null, '@' + (u.username || u.email)), h('dt', null, 'Created'), h('dd', null, L.fmtDate(u.created)), h('dt', null, 'Last sign-in'), h('dd', null, L.fmtDate(u.lastLogin || u.created))),
-        h('p', { class: 'muted' }, 'The username identifies your account and cannot be changed. If you want another one, create a new account and restore a backup into it.'),
+        h('dl', { class: 'kv' }, h('dt', null, 'E-mail'), h('dd', null, (u.username || u.email)), h('dt', null, 'Created'), h('dd', null, L.fmtDate(u.created)), h('dt', null, 'Last sign-in'), h('dd', null, L.fmtDate(u.lastLogin || u.created))),
+        h('p', { class: 'muted' }, 'Your e-mail identifies your LANGUWAY ID.'),
         syncInfo,
         h('div', { class: 'row' }, h('button', { class: 'btn btn-ghost', type: 'button', onclick: async (ev) => {
           const b = ev.currentTarget; b.disabled = true;
@@ -285,7 +285,7 @@
       h('p', { class: 'muted' }, 'Instala la aplicación, comparte el enlace o muestra el código QR.'),
       h('a', { class: 'btn btn-primary', href: '#/instalar' }, h('span', { 'aria-hidden': 'true' }, '📲'), ' Instalar y compartir'),
       h('h3', { style: 'margin-top:16px' }, 'Forgot your password?'),
-      h('p', null, 'Accounts use only a username and a password, with no email address, so we cannot send a reset link. Check Caps Lock and the exact username first. If you have a backup file, restore it into a new account.'),
+      h('p', null, 'Forgot your password? On the sign-in page tap “Forgot your password?” and we send a reset link to your e-mail. Check Caps Lock first.'),
       h('a', { class: 'btn btn-ghost', href: '#/cuenta' }, 'Account & Backup')));
 
     // ===== 10. Privacidad =====

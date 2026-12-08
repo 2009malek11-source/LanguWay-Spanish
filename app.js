@@ -589,37 +589,95 @@
   'use strict';
   // Conexión con el servicio de cuentas. La clave publicable es pública por diseño: solo permite
   // llamar a las funciones de cuenta; las tablas no son accesibles desde el navegador.
-  const BASE = 'https://zmhxsfkogbmyhesdkumn.supabase.co/rest/v1/rpc/';
-  const KEY = 'sb_publishable_pjtzB-WsmA6cJTUAnxgffQ_dLVpRWUS';
+  // LANGUWAY ID: cuenta única (Supabase Auth, correo + contraseña) del proyecto central. Solo clave pública; el progreso se guarda
+  // con la función site_progress_put (site_id = spanish). La sesión se guarda con el mismo formato que el resto de LANGUWAY.
+  const URL0 = 'https://vswynduzyaepnapyflfm.supabase.co';
+  const KEY = 'sb_publishable_cAtfUYyFhQy9uc5BNVxV_Q_P8lz5Pxt';
+  const SK = 'lg.central.sess';
   const K = (L.cloud = {});
-  async function rpc(name, body) {
+  const rd = () => { try { return JSON.parse(localStorage.getItem(SK) || 'null'); } catch (e) { return null; } };
+  const wr = (a, email) => { const o = { access: a.access_token, refresh: a.refresh_token, exp: Date.now() + (a.expires_in || 3600) * 1000 - 30000, email: email || (a.user && a.user.email) || '', name: (a.user && a.user.user_metadata && a.user.user_metadata.name) || '' }; try { localStorage.setItem(SK, JSON.stringify(o)); } catch (e) {} return o; };
+  async function call(path, method, body, tok) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
     try {
-      const r = await fetch(BASE + name, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
-      if (!r.ok) return { ok: false, err: 'net' };
-      const j = await r.json();
-      return j && typeof j === 'object' && !Array.isArray(j) ? j : { ok: false, err: 'net' };
-    } catch (e) { return { ok: false, err: 'net' }; } finally { clearTimeout(t); }
+      const r = await fetch(URL0 + path, { method, headers: { apikey: KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (tok || KEY) }, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+      let j = null; try { const x = await r.text(); j = x ? JSON.parse(x) : null; } catch (e) {}
+      return { ok: r.ok, status: r.status, json: j };
+    } catch (e) { return { ok: false, status: 0, json: null, net: true }; } finally { clearTimeout(t); }
   }
-  K.register = (u, p) => rpc('lws_register', { p_user: u, p_pass: p });
-  K.login = (u, p) => rpc('lws_login', { p_user: u, p_pass: p });
-  K.logout = (t) => rpc('lws_logout', { p_token: t });
-  K.load = (t) => rpc('lws_load', { p_token: t });
-  K.save = (t, data, updated) => rpc('lws_save', { p_token: t, p_data: data, p_updated: Math.floor(updated || 0) });
-  K.changePassword = (t, o, n) => rpc('lws_change_password', { p_token: t, p_old: o, p_new: n });
-  K.issueCert = (t, kind, ref, name) => rpc('lws_issue_cert', { p_token: t, p_kind: kind, p_ref: ref, p_name: name, p_data: {} });
-  K.myCerts = (t) => rpc('lws_my_certs', { p_token: t });
-  K.verifyCert = (id, code) => rpc('lws_verify_cert', { p_id: id, p_code: code });
-  K.deleteAccount = (t, p) => rpc('lws_delete_account', { p_token: t, p_pass: p });
+  async function fresh() {
+    const s = rd(); if (!s) return null;
+    if (Date.now() < s.exp) return s;
+    const r = await call('/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: s.refresh });
+    if (r.net) return { net: true };
+    if (!r.ok || !r.json || !r.json.access_token) { try { localStorage.removeItem(SK); } catch (e) {} return null; }
+    return wr(r.json, s.email);
+  }
+  const authErr = (r) => {
+    if (r.net) return { ok: false, err: 'net' };
+    const m = String((r.json && (r.json.msg || r.json.error_description || r.json.message)) || '').toLowerCase();
+    if (/invalid login|invalid credentials/.test(m)) return { ok: false, err: 'bad' };
+    if (/not confirmed|confirm/.test(m)) return { ok: false, err: 'confirm' };
+    if (/already|registered/.test(m)) return { ok: false, err: 'taken' };
+    if (/rate|too many|seconds/.test(m)) return { ok: false, err: 'rate' };
+    if (/password/.test(m)) return { ok: false, err: 'password' };
+    if (/email/.test(m)) return { ok: false, err: 'username' };
+    return { ok: false, err: 'net' };
+  };
+  const redirect = () => encodeURIComponent(location.origin + location.pathname);
+  K.register = async (u, p, name) => {
+    const r = await call('/auth/v1/signup?redirect_to=' + redirect(), 'POST', { email: u, password: p, data: { name: String(name || u.split('@')[0]).slice(0, 60), site: 'spanish' } });
+    if (!r.ok) return authErr(r);
+    if (r.json && r.json.user && Array.isArray(r.json.user.identities) && r.json.user.identities.length === 0) return { ok: false, err: 'taken' };
+    if (!r.json || !r.json.access_token) return { ok: false, err: 'confirm' };
+    wr(r.json, u); return { ok: true, token: 'sb' };
+  };
+  K.login = async (u, p) => {
+    const r = await call('/auth/v1/token?grant_type=password', 'POST', { email: u, password: p });
+    if (!r.ok || !r.json || !r.json.access_token) return authErr(r);
+    wr(r.json, u); return { ok: true, token: 'sb' };
+  };
+  K.logout = async () => { const s = rd(); try { localStorage.removeItem(SK); } catch (e) {} if (s) await call('/auth/v1/logout', 'POST', undefined, s.access); return { ok: true }; };
+  K.recover = async (email) => { const r = await call('/auth/v1/recover?redirect_to=' + redirect(), 'POST', { email }); return r.ok ? { ok: true } : authErr(r); };
+  K.load = async () => {
+    const s = await fresh(); if (!s) return { ok: false, err: 'auth' }; if (s.net) return { ok: false, err: 'net' };
+    const r = await call('/rest/v1/rpc/site_progress_get', 'POST', { p_site: 'spanish' }, s.access);
+    if (!r.ok) return { ok: false, err: r.status === 401 ? 'auth' : 'net' };
+    return { ok: true, data: r.json && typeof r.json.blob === 'string' ? r.json.blob : null };
+  };
+  K.save = async (t, data, updated) => {
+    const s = await fresh(); if (!s) return { ok: false, err: 'auth' }; if (s.net) return { ok: false, err: 'net' };
+    if (String(data).length > 190000) return { ok: false, err: 'size' };
+    const r = await call('/rest/v1/rpc/site_progress_put', 'POST', { p_site: 'spanish', p_data: { blob: String(data), updated: Math.floor(updated || 0) } }, s.access);
+    return r.ok ? { ok: true } : { ok: false, err: r.status === 401 ? 'auth' : 'net' };
+  };
+  K.changePassword = async (t, o, n) => {
+    const s = await fresh(); if (!s) return { ok: false, err: 'auth' };
+    const v = await K.login(s.email, o); if (!v.ok) return v;
+    const s2 = await fresh(); const r = await call('/auth/v1/user', 'PUT', { password: n }, s2.access);
+    return r.ok ? { ok: true } : authErr(r);
+  };
+  K.issueCert = async () => ({ ok: false, err: 'certoff' });
+  K.myCerts = async () => ({ ok: true, certs: [] });
+  K.verifyCert = async () => ({ ok: false, err: 'certoff' });
+  K.deleteAccount = async (t, p) => {
+    const s = await fresh(); if (!s) return { ok: false, err: 'auth' };
+    const v = await K.login(s.email, p); if (!v.ok) return v;
+    const s2 = await fresh(); const r = await call('/rest/v1/rpc/delete_my_account', 'POST', {}, s2.access);
+    if (!r.ok || !r.json || !r.json.ok) return { ok: false, err: 'net' };
+    try { localStorage.removeItem(SK); } catch (e) {} return { ok: true };
+  };
   // Mensajes (en inglés) para los códigos de error del servicio
   K.message = function (r, what) {
     switch (r && r.err) {
-      case 'username': return 'Username must be 3 to 20 characters: lowercase letters, numbers or underscore.';
+      case 'username': return 'Please enter a valid e-mail address.';
+      case 'confirm': return 'We sent a confirmation link to your e-mail. Open it, then come back and sign in.';
+      case 'certoff': return 'Los certificados con sello digital aún no están activados. Tu progreso sí se guarda.';
       case 'password': return 'Password must be between 8 and 64 characters.';
-      case 'taken': return 'This username is already taken. Please choose another one.';
+      case 'taken': return 'This e-mail already has an account. Sign in instead.';
       case 'rate': return 'Too many attempts from this connection. Please wait a little and try again.';
       case 'locked': return 'Too many failed attempts. Please wait ' + (r.secs || 15) + ' seconds and try again.';
-      case 'bad': return what === 'password' ? 'The current password is incorrect.' : 'Incorrect username or password.';
+      case 'bad': return what === 'password' ? 'The current password is incorrect.' : 'Incorrect e-mail or password.';
       case 'name': return 'Escribe un nombre válido (solo letras, espacios, punto, apóstrofo o guion).';
       case 'notdone': return 'Tu progreso guardado en línea todavía no muestra este nivel completado. Espera unos segundos y vuelve a intentarlo.';
       case 'none': return 'No existe ningún certificado con ese número.';
@@ -649,7 +707,7 @@
   }
   function clearSession() { try { localStorage.removeItem(SKEY); sessionStorage.removeItem(SKEY); } catch (e) {} }
 
-  const USER_RE = /^[a-z0-9_]{3,20}$/;
+  const USER_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
   A.normUser = (u) => String(u || '').trim().toLowerCase();
   A.validUsername = (u) => USER_RE.test(A.normUser(u));
   A.passwordProblem = (p) => {
@@ -733,7 +791,7 @@
   A.signUp = async function (f) {
     const errors = {};
     const username = A.normUser(f.username);
-    if (!A.validUsername(username)) errors.username = 'Username must be 3 to 20 characters: lowercase letters, numbers or underscore.';
+    if (!A.validUsername(username)) errors.username = 'Please enter a valid e-mail address.';
     const pp = A.passwordProblem(f.password); if (pp) errors.password = pp;
     
     if (!L.crypto.available()) errors.form = 'For your safety, accounts can only be created over a secure (https://) connection. Please open the site from its https:// address.';
@@ -768,7 +826,7 @@
   A.signIn = async function (f) {
     const errors = {};
     const username = A.normUser(f.username);
-    if (!A.validUsername(username)) errors.username = 'Please enter your username (3 to 20 characters: lowercase letters, numbers or underscore).';
+    if (!A.validUsername(username)) errors.username = 'Please enter your e-mail address.';
     if (!f.password) errors.password = 'Please enter your password.';
     if (Object.keys(errors).length) return { ok: false, errors };
     if (!L.crypto.available()) return { ok: false, errors: { form: 'For your safety, sign-in only works over a secure (https://) connection.' } };
@@ -847,7 +905,7 @@
   A.createFromBackup = async function (data, username, password, confirm) {
     username = A.normUser(username);
     const name = username;
-    if (!A.validUsername(username)) return { ok: false, error: 'Username must be 3 to 20 characters: lowercase letters, numbers or underscore.' };
+    if (!A.validUsername(username)) return { ok: false, error: 'Please enter a valid e-mail address.' };
     const pp = A.passwordProblem(password); if (pp) return { ok: false, error: pp };
     if (password !== confirm) return { ok: false, error: 'Passwords do not match.' };
     if (!navigator.onLine) return { ok: false, error: 'You need an internet connection to create an account.' };
@@ -3525,9 +3583,9 @@
   }
   const secureWarn = () => (!L.crypto.available() ? h('div', { class: 'alert err', role: 'alert' }, 'For your safety, this page only works over a secure (https://) connection. Please open the site from its https:// address.') : null);
   const limits = () => h('details', { class: 'alert' }, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'How accounts work'),
-    h('p', null, 'An account needs only a username and a password. No email address and no other personal information is asked for.'),
-    h('p', null, 'When you are signed in, your progress is also saved online under your username, so you can continue on another phone by signing in there. Your password is never stored as plain text.'),
-    h('p', null, h('strong', null, 'There is no email, so a forgotten password cannot be reset. '), 'Choose a password you will remember, and keep a backup file as a safety copy.'),
+    h('p', null, 'An account (LANGUWAY ID) needs an e-mail address and a password. Nothing else is asked for.'),
+    h('p', null, 'When you are signed in, your progress is also saved online in your LANGUWAY ID, so you can continue on another phone by signing in there. Your password is never stored as plain text.'),
+    h('p', null, h('strong', null, 'Forgot your password? '), 'Use “Forgot your password?” on the sign-in page to get a reset link by e-mail. Keeping a backup file is still a good safety copy.'),
     h('p', null, 'You can also learn without an account: your progress is then saved only on this device. Anyone who controls an unlocked device can see what is on it.'));
 
   function authView(mode, q) {
@@ -3540,9 +3598,9 @@
     card.appendChild(formErr);
     const f = {};
     const form = h('form', { novalidate: '' });
-    form.appendChild(f.username = field('username', 'Username', 'text', { auto: 'username', maxlength: 20 }));
+    form.appendChild(f.username = field('username', 'E-mail', 'email', { auto: 'email', maxlength: 190 }));
     f.username.inp.setAttribute('autocapitalize', 'none'); f.username.inp.setAttribute('autocorrect', 'off'); f.username.inp.setAttribute('spellcheck', 'false');
-    if (!sign) form.appendChild(h('p', { class: 'muted', style: 'margin-top:-8px' }, '3 to 20 characters: lowercase letters, numbers or underscore (_).'));
+    if (!sign) form.appendChild(h('p', { class: 'muted', style: 'margin-top:-8px' }, 'We send a confirmation link to this e-mail. The same LANGUWAY ID works on all LANGUWAY sites.'));
     form.appendChild(f.password = pwToggle(field('password', 'Password', 'password', { auto: sign ? 'current-password' : 'new-password' })));
     if (!sign) {
       form.appendChild(h('p', { class: 'muted', style: 'margin-top:-8px' }, '8 to 64 characters, with at least one letter and one number.'));
@@ -3551,6 +3609,17 @@
     const btn = h('button', { class: 'btn btn-primary', type: 'submit', style: 'width:100%' }, sign ? 'Sign In' : 'Create Account');
     const legalF = sign ? null : L.legal.signupFields(form, null);
     form.appendChild(btn);
+    if (sign) {
+      const fg = h('button', { class: 'btn btn-ghost', type: 'button', style: 'width:100%;margin-top:8px' }, 'Forgot your password?');
+      fg.addEventListener('click', async () => {
+        const em = A.normUser(f.username.inp.value);
+        formErr.hidden = false;
+        if (!A.validUsername(em)) { formErr.textContent = 'Type your e-mail address above first.'; return; }
+        const r = await L.cloud.recover(em);
+        formErr.textContent = r.ok ? 'If this e-mail has an account, a reset link is on its way.' : L.cloud.message(r);
+      });
+      form.appendChild(fg);
+    }
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       formErr.hidden = true; ['username', 'password'].forEach((k) => f[k] && f[k].setErr(''));
@@ -3623,13 +3692,13 @@
     return h('button', { class: 'btn btn-ghost', type: 'button', onclick: async () => {
       const v = await readBackup(); if (!v) return;
       if (!(v.data.user.username || v.data.user.email)) { L.toast('This backup belongs to a guest profile. Sign in or continue as a guest, then use Import My Data.', 'err', 7000); return; }
-      const un = h('input', { type: 'text', class: 'inp', autocomplete: 'username', maxlength: 20, autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'Username', placeholder: 'Username' });
+      const un = h('input', { type: 'text', class: 'inp', autocomplete: 'email', maxlength: 190, autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'E-mail', placeholder: 'name@example.com' });
       const pw = h('input', { type: 'password', class: 'inp', style: 'margin-top:8px', autocomplete: 'new-password', 'aria-label': 'New password', placeholder: 'New password' });
       const pw2 = h('input', { type: 'password', class: 'inp', style: 'margin-top:8px', autocomplete: 'new-password', 'aria-label': 'Confirm new password', placeholder: 'Confirm Password' });
       const err = h('div', { class: 'err', role: 'alert' });
       const sm = S.dataSummary(v.data);
       const body = h('div', null, h('p', null, 'Backup for ', h('strong', null, v.data.user.username || v.data.user.name), ' — ' + sm.lessons + ' lessons completed, ' + sm.words + ' saved words.'),
-        h('p', null, 'Choose a username and a password for the account. Passwords are never stored in backup files.'), un, pw, pw2, err);
+        h('p', null, 'Choose the e-mail and a password for the account. Passwords are never stored in backup files.'), un, pw, pw2, err);
       const r = await L.modal({ title: 'Restore account', body, actions: [{ label: 'Cancel', value: null }, { label: 'Restore Backup', value: 'ok', primary: true }] });
       if (r !== 'ok') return;
       const res = await A.createFromBackup(v.data, un.value, pw.value, pw2.value);
