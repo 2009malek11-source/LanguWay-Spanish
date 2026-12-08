@@ -16,8 +16,9 @@
   C.decided = () => !!C.get();
   // Las consultas a Wikipedia/Wiktionary/Wikimedia solo se hacen con consentimiento explícito
   C.online = () => !!(C.get() && C.get().online === true);
-  C.set = function (online) {
-    st().consent = { v: 1, online: !!online, ts: Date.now() };
+  C.stats = () => !!(C.get() && C.get().stats === true);
+  C.set = function (online, stats) {
+    st().consent = { v: 1, online: !!online, stats: !!stats, ts: Date.now() };
     L.S.markProg && L.S.markProg(); L.U && L.U.save && L.U.save(true);
     const b = document.getElementById('consent-banner'); if (b) b.remove();
     document.dispatchEvent(new CustomEvent('lws:consent'));
@@ -25,23 +26,25 @@
   const T = (a) => a[lang()];
   const TXT = {
     title: ['Tu privacidad', 'Your privacy', 'خصوصيتك'],
-    body: ['Languway Spanish no usa publicidad, analítica ni rastreadores. Solo guarda en tu dispositivo lo necesario para que funcione (tu progreso y tus ajustes). Puedes permitir además las consultas en línea a Wikipedia y Wiktionary (fotos reales y búsqueda de palabras), que muestran tu dirección IP a esos servicios.', 'Languway Spanish uses no ads, analytics or trackers. It only stores on your device what is needed to work (your progress and settings). You can also allow online lookups to Wikipedia and Wiktionary (real photos and word search), which show your IP address to those services.', 'لا يستخدم Languway Spanish إعلانات ولا تحليلات ولا أدوات تتبّع. يحفظ على جهازك فقط ما يلزم لعمله (تقدمك وإعداداتك). ويمكنك أيضاً السماح بالاستعلامات عبر الإنترنت إلى ويكيبيديا وويكاموس (صور حقيقية وبحث الكلمات)، وهذه تُظهر عنوان IP الخاص بك لتلك الخدمات.'],
+    body: ['Languway Spanish no usa publicidad ni rastreadores. Las estadísticas anónimas de uso y errores son opcionales y están desactivadas hasta que las permitas. Solo guarda en tu dispositivo lo necesario para que funcione (tu progreso y tus ajustes). Puedes permitir además las consultas en línea a Wikipedia y Wiktionary (fotos reales y búsqueda de palabras), que muestran tu dirección IP a esos servicios.', 'Languway Spanish uses no ads or trackers. Anonymous usage and error statistics are optional and stay off until you allow them. It only stores on your device what is needed to work (your progress and settings). You can also allow online lookups to Wikipedia and Wiktionary (real photos and word search), which show your IP address to those services.', 'لا يستخدم Languway Spanish إعلانات ولا أدوات تتبّع. إحصاءات الاستخدام والأخطاء المجهولة اختيارية ومعطّلة حتى تسمح بها. يحفظ على جهازك فقط ما يلزم لعمله (تقدمك وإعداداتك). ويمكنك أيضاً السماح بالاستعلامات عبر الإنترنت إلى ويكيبيديا وويكاموس (صور حقيقية وبحث الكلمات)، وهذه تُظهر عنوان IP الخاص بك لتلك الخدمات.'],
     reject: ['Solo lo necesario', 'Necessary only', 'الضروري فقط'],
     custom: ['Personalizar', 'Customize', 'تخصيص'],
     accept: ['Permitir consultas en línea', 'Allow online lookups', 'السماح بالاستعلامات عبر الإنترنت'],
     save: ['Guardar mi elección', 'Save my choice', 'حفظ اختياري'],
     nec: ['Necesario: guardar tu progreso y ajustes en este dispositivo (siempre activo)', 'Necessary: store your progress and settings on this device (always on)', 'ضروري: حفظ تقدمك وإعداداتك على هذا الجهاز (مفعّل دائماً)'],
     opt: ['Opcional: fotos reales y búsqueda de palabras en Wikipedia/Wikimedia/Wiktionary', 'Optional: real photos and word lookup on Wikipedia/Wikimedia/Wiktionary', 'اختياري: الصور الحقيقية وبحث الكلمات في ويكيبيديا/ويكيميديا/ويكاموس'],
+    stats: ['Opcional: estadísticas anónimas de uso y errores (tipo de dispositivo, navegador, idioma; sin nombre, correo ni IP)', 'Optional: anonymous usage and error statistics (device type, browser, language; no name, e-mail or IP)', 'اختياري: إحصاءات استخدام وأخطاء مجهولة (نوع الجهاز والمتصفح واللغة؛ بلا اسم أو بريد أو IP)'],
     more: ['Más información', 'More information', 'مزيد من المعلومات'],
   };
   function banner() {
     if (C.decided() || document.getElementById('consent-banner')) return;
-    let opt = false; const panel = h('div', { class: 'cb-panel', hidden: true });
+    let opt = false, sopt = false; const panel = h('div', { class: 'cb-panel', hidden: true });
     const tog = h('input', { type: 'checkbox', id: 'cb-opt', onchange: (e) => { opt = e.target.checked; } });
     panel.append(
       h('label', { class: 'choice' }, h('input', { type: 'checkbox', checked: true, disabled: true }), h('span', null, T(TXT.nec))),
       h('label', { class: 'choice' }, tog, h('span', null, T(TXT.opt))),
-      h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => C.set(opt) }, T(TXT.save)));
+      h('label', { class: 'choice' }, h('input', { type: 'checkbox', id: 'cb-stats', onchange: (e) => { sopt = e.target.checked; } }), h('span', null, T(TXT.stats))),
+      h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => C.set(opt, sopt) }, T(TXT.save)));
     const el = h('div', { id: 'consent-banner', class: 'consent', role: 'dialog', 'aria-label': T(TXT.title), 'aria-modal': 'false', dir: lang() === 2 ? 'rtl' : 'ltr', 'data-nosup': '1' },
       h('h2', null, T(TXT.title)), h('p', null, T(TXT.body), ' ', h('a', { href: '#/cookies' }, T(TXT.more))), panel,
       h('div', { class: 'row cb-btns' },
@@ -72,7 +75,8 @@
       [['Servicios de terceros', 'Third-party services', 'خدمات الأطراف الثالثة'], [
         ['Cuenta en la nube: el servicio de cuentas está alojado en Supabase. Solo se conecta si creas o usas una cuenta.', 'Cloud account: the account service is hosted on Supabase. It only connects if you create or use an account.', 'الحساب السحابي: خدمة الحسابات مستضافة لدى Supabase. ولا يحدث اتصال إلا إن أنشأت حساباً أو استخدمته.'],
         ['Consultas en línea (solo con tu consentimiento): para mostrar fotos reales y buscar palabras desconocidas, el navegador consulta es.wikipedia.org, en.wiktionary.org y upload.wikimedia.org. Esos servicios reciben tu dirección IP y la palabra buscada. No enviamos cookies ni la dirección de esta página. Si no lo permites, la aplicación usa ilustraciones propias y su diccionario interno.', 'Online lookups (only with your consent): to show real photos and look up unknown words, the browser queries es.wikipedia.org, en.wiktionary.org and upload.wikimedia.org. Those services receive your IP address and the searched word. We send no cookies or this page’s address. If you do not allow it, the app uses its own illustrations and built-in dictionary.', 'الاستعلامات عبر الإنترنت (بموافقتك فقط): لعرض صور حقيقية والبحث عن كلمات غير معروفة يتصل المتصفح بـ es.wikipedia.org وen.wiktionary.org وupload.wikimedia.org. تتلقى هذه الخدمات عنوان IP الخاص بك والكلمة المبحوث عنها. لا نرسل ملفات تعريف ارتباط ولا عنوان هذه الصفحة. وإن لم تسمح بذلك يستخدم التطبيق رسومه الخاصة وقاموسه الداخلي.'],
-        ['No usamos Google Analytics, píxeles publicitarios, redes sociales incrustadas ni fuentes externas.', 'We do not use Google Analytics, advertising pixels, embedded social networks or external fonts.', 'لا نستخدم Google Analytics ولا بكسلات إعلانية ولا شبكات اجتماعية مضمّنة ولا خطوطاً خارجية.']]],
+        ['No usamos Google Analytics, píxeles publicitarios, redes sociales incrustadas ni fuentes externas.', 'We do not use Google Analytics, advertising pixels, embedded social networks or external fonts.', 'لا نستخدم Google Analytics ولا بكسلات إعلانية ولا شبكات اجتماعية مضمّنة ولا خطوطاً خارجية.'],
+        ['Estadísticas anónimas (solo si las permites): tipo de dispositivo, sistema, navegador, tamaño de pantalla, idioma, versión y errores técnicos, enviados al proyecto central de Languway en Supabase. Sin nombre, correo, IP, contenido de tus ejercicios ni identificador personal. Puedes retirarlo cuando quieras desde «Privacidad».', 'Anonymous statistics (only if you allow them): device type, system, browser, screen size, language, version and technical errors, sent to the central Languway project on Supabase. No name, e-mail, IP address, exercise content or personal identifier. You can withdraw at any time from “Privacy”.', 'إحصاءات مجهولة (فقط إن سمحت بها): نوع الجهاز والنظام والمتصفح وحجم الشاشة واللغة والإصدار والأخطاء التقنية، تُرسل إلى مشروع Languway المركزي على Supabase. بلا اسم أو بريد أو IP أو محتوى تمارينك أو معرّف شخصي. يمكنك سحب الموافقة في أي وقت من «الخصوصية».']]],
       [['Micrófono y voz', 'Microphone and voice', 'الميكروفون والصوت'], [
         ['El micrófono solo se activa cuando pulsas «Grabar». Algunos navegadores envían el audio a su propio servicio de reconocimiento de voz; esa función depende del navegador y no la controla Languway.', 'The microphone only turns on when you press “Record”. Some browsers send the audio to their own speech-recognition service; that depends on the browser and Languway does not control it.', 'لا يعمل الميكروفون إلا عند الضغط على «Grabar». بعض المتصفحات ترسل الصوت إلى خدمة التعرف على الكلام الخاصة بها؛ وهذا يعتمد على المتصفح ولا تتحكم فيه Languway.']]],
       [['Menores de edad', 'Children and teenagers', 'القاصرون'], [
