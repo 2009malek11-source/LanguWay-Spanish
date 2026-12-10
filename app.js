@@ -350,6 +350,7 @@
     rec.attempts++; rec.last = Date.now(); rec.score = scorePct;
     rec.best = Math.max(rec.best || 0, scorePct);
     const passed = scorePct >= PASS;
+    try { if (passed && window.LWLearn) window.LWLearn.done('spanish'); } catch (e) { /* ignore */ }
     try { window.LWStats && window.LWStats.track(passed ? 'lesson_done' : 'quiz_done', { id: String(lessonId), sc: scorePct, tg: PASS }); } catch (e) { /* ignore */ }
     if (passed && !rec.done) { rec.done = true; rec.doneAt = Date.now(); }
     S.prog.lastLesson = lessonId;
