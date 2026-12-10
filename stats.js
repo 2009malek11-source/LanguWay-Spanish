@@ -19,7 +19,7 @@
   function route() { return (location.hash || '#/').replace(/^#\/?/, '').split(/[/?]/)[0] || 'home'; }
   var sentVisit = false, seen = {}, n = 0;
   function visit() {
-    if (sentVisit || !on()) return; sentVisit = true;
+    if (sentVisit || !on()) return; sentVisit = true; setTimeout(beat, 500);
     var ev = Object.assign(info(), { n: 'visit', day: new Date().toISOString().slice(0, 10) });
     send('central_log', { p_site: SITE, p_events: [ev] });
     window.addEventListener('load', function () { setTimeout(function () { try { var nv = performance.getEntriesByType('navigation')[0]; if (nv) send('central_log', { p_site: SITE, p_events: [Object.assign(info(), { n: 'perf', day: new Date().toISOString().slice(0, 10), load: Math.round(nv.loadEventEnd), dom: Math.round(nv.domContentLoadedEventEnd), ttfb: Math.round(nv.responseStart) })] }); } catch (e) { /* ignore */ } }, 0); });
@@ -32,4 +32,20 @@
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; report('promise', r && (r.message || r.code || r), r && r.stack); });
   document.addEventListener('lws:consent', visit);
   window.addEventListener('load', function () { setTimeout(visit, 1500); });
+  /* explicit events (lesson opened / finished, quiz score): only the lesson id and percentage, never answers */
+  var queue = [], qt = 0;
+  function flush(keep) { if (!on() || !queue.length) return; var b = queue; queue = []; send('central_log', { p_site: SITE, p_events: b }, keep); }
+  window.LWStats = { track: function (name, props) { if (!on()) return; queue.push(Object.assign(info(), { n: String(name).slice(0, 40), day: new Date().toISOString().slice(0, 10) }, props || {})); if (queue.length > 30) queue.shift(); clearTimeout(qt); qt = setTimeout(flush, 5000); } };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(true); });
+  /* session heartbeat: start + a ping every minute while the page is visible; shows the admin real usage time (needs the statistics consent) */
+  var SID = ''; try { SID = sessionStorage.getItem('lw.sid') || ''; if (!SID) { SID = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); sessionStorage.setItem('lw.sid', SID); } } catch (e) { SID = ''; }
+  function token() { try { var s = JSON.parse(localStorage.getItem('lg.central.sess') || 'null'); return s && s.exp > Date.now() ? s.access : null; } catch (e) { return null; } }
+  function beat() {
+    if (!SID || !on() || document.visibilityState === 'hidden') return;
+    var i = info(); i.w = window.innerWidth; i.h = window.innerHeight; i.dl = (navigator.language || '').slice(0, 10);
+    try { if (navigator.connection && navigator.connection.rtt != null) i.rtt = navigator.connection.rtt; var nv = performance.getEntriesByType('navigation')[0]; if (nv && nv.loadEventEnd) { i.load = Math.round(nv.loadEventEnd); i.ttfb = Math.round(nv.responseStart); } } catch (e) { /* ignore */ }
+    var t = token();
+    try { fetch(URL0 + '/rest/v1/rpc/central_session', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + (t || KEY), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_site: SITE, p_sid: SID, p_info: i }), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }).catch(function () {}); } catch (e) { /* ignore */ }
+  }
+  setTimeout(beat, 2500); setInterval(beat, 60000);
 })();

@@ -350,6 +350,7 @@
     rec.attempts++; rec.last = Date.now(); rec.score = scorePct;
     rec.best = Math.max(rec.best || 0, scorePct);
     const passed = scorePct >= PASS;
+    try { window.LWStats && window.LWStats.track(passed ? 'lesson_done' : 'quiz_done', { id: String(lessonId), sc: scorePct, tg: PASS }); } catch (e) { /* ignore */ }
     if (passed && !rec.done) { rec.done = true; rec.doneAt = Date.now(); }
     S.prog.lastLesson = lessonId;
     S.count('quizzes');
@@ -626,7 +627,7 @@
   };
   const redirect = () => encodeURIComponent(location.origin + location.pathname);
   K.register = async (u, p, name) => {
-    const r = await call('/auth/v1/signup?redirect_to=' + redirect(), 'POST', { email: u, password: p, data: { name: String(name || u.split('@')[0]).slice(0, 60), site: 'spanish' } });
+    const r = await call('/auth/v1/signup?redirect_to=' + redirect(), 'POST', { email: u, password: p, data: { name: String(name || u.split('@')[0]).slice(0, 60), site: 'spanish', consent_version: 'draft-1', consent_at: new Date().toISOString() } });
     if (!r.ok) return authErr(r);
     if (r.json && r.json.user && Array.isArray(r.json.user.identities) && r.json.user.identities.length === 0) return { ok: false, err: 'taken' };
     if (!r.json || !r.json.access_token) return { ok: false, err: 'confirm' };
@@ -1566,6 +1567,7 @@
     async function go(i) {
       gen++; L.Audio.stop();
       cur = i; drawSteps(); host.innerHTML = '';
+      if (i === 0) { try { window.LWStats && window.LWStats.track('lesson_open', { id: String(id) }); } catch (e) { /* ignore */ } }
       if (i < 5) { S.prog.resume = { lesson: id, step: i, ts: Date.now() }; S.prog.lastLesson = id; S.markProg(); U.save(true); }
       await [sObj, sVocab, sExplain, sListen, sPractice, sQuiz][i]();
       window.scrollTo({ top: 0, behavior: 'auto' });
