@@ -3472,6 +3472,9 @@
         if (!text) return;
         if (el.dataset.supKey === text) return;
         const old = el.querySelector(':scope > .sup'); if (old) old.remove();
+        /* inline link/emphasis inside a sentence: no subtitle, it would break the sentence apart */
+        const par = el.parentElement;
+        if (par && par !== document.body && Array.prototype.some.call(par.childNodes, (n) => n.nodeType === 3 && n.textContent.trim().length > 1)) { el.dataset.supKey = text; delete el.dataset.sup; return; }
         const tr = Sup.translate(text, lang);
         el.dataset.supKey = text;
         if (!tr) { delete el.dataset.sup; return; }
