@@ -149,6 +149,7 @@
         helpHost.append(
           field('Idioma de ayuda · Help language · لغة الشرح', select('lg-help', [['none', 'Solo español · Spanish only']].concat(Sup.options(s.native, s.known || [])), Sup.lang(), (v) => Sup.save({ supLang: v }))),
           field('Cuánta ayuda · How much help', select('lg-fade', [['auto', 'Automática según mi nivel · Automatic'], ['always', 'Siempre · Always'], ['never', 'Nunca · Never']], s.supFade || 'auto', (v) => Sup.save({ supFade: v })), 'La ayuda se reduce poco a poco: completa en A1–A2, parcial en B1 y desactivada desde B2 (modo automático).'),
+          field('Estilo de la interfaz · Interface style · أسلوب الواجهة', select('lg-style', [['below', 'Español con traducción debajo · Spanish with translation below'], ['replace', 'Interfaz en mi idioma (se reduce con el nivel) · Interface in my language']], s.supStyle || 'below', (v) => { Sup.save({ supStyle: v }); setTimeout(() => location.reload(), 150); }), 'La interfaz pasa al idioma de ayuda y vuelve al español poco a poco al subir de nivel.'),
           rec, h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { Sup.save({ supLang: r.lang }); drawHelp(); L.toast('Help language updated.', 'ok', 2000); } }, 'Use the recommended one'));
       }
       const knownHost = h('div', { class: 'langs' });
@@ -272,7 +273,7 @@
         } }, 'Limpiar y recargar')),
         blk('Restablecer los ajustes', 'Vuelve al aspecto, audio y ejercicios por defecto. No borra lecciones, palabras, idiomas ni tu perfil.', h('button', { class: 'btn btn-ghost', type: 'button', onclick: async () => {
           const ok = await L.modal({ title: '¿Restablecer los ajustes?', body: 'Se recuperan los valores por defecto de apariencia, audio, ejercicios e imágenes.', escValue: false, actions: [{ label: 'Cancelar', value: false }, { label: 'Restablecer', value: true, primary: true }] }); if (!ok) return;
-          const keep = ['native', 'known', 'knownLevels', 'otherLang', 'supLang', 'supFade', 'onboarded', 'startLevel', 'displayName', 'avatar', 'reason', 'lastSync'];
+          const keep = ['native', 'known', 'knownLevels', 'otherLang', 'supLang', 'supFade', 'supStyle', 'onboarded', 'startLevel', 'displayName', 'avatar', 'reason', 'lastSync'];
           const old = st(); const fresh = S.defaultProg('x').settings; keep.forEach((k) => { if (old[k] !== undefined) fresh[k] = old[k]; });
           S.prog.settings = fresh; S.markProg(); await U.save(true); L.applyPrefs(); document.documentElement.setAttribute('data-motion', 'auto'); L.render();
         } }, 'Restablecer')),

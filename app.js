@@ -3460,7 +3460,7 @@
     try {
       const mode = Sup.mode(), lang = Sup.lang(); const key = mode + lang;
       if (key !== lastKey) { clear(); lastKey = key; document.documentElement.setAttribute('data-sup', mode === 'off' ? 'off' : lang); }
-      if (mode === 'off') return;
+      if (mode === 'off') { document.querySelectorAll('[data-sup="r"]').forEach((e) => { if (e.dataset.supOrig) { e.textContent = e.dataset.supOrig; e.removeAttribute('lang'); e.removeAttribute('dir'); delete e.dataset.supOrig; delete e.dataset.sup; delete e.dataset.supKey; } }); return; }
       // Menú de escritorio: solo texto emergente (no hay sitio para otra línea)
       document.querySelectorAll('.site-header nav a').forEach((a) => { if (a.dataset.supTitle) return; const tr = Sup.translate(OWN(a) || a.textContent, lang); if (tr) { a.setAttribute('title', tr); a.dataset.supTitle = '1'; } });
       document.querySelectorAll(mode === 'full' ? FULL : LIGHT).forEach((el) => {
@@ -3475,6 +3475,10 @@
         const tr = Sup.translate(text, lang);
         el.dataset.supKey = text;
         if (!tr) { delete el.dataset.sup; return; }
+        if (st().supStyle === 'replace' && el.children.length === 0) {
+          /* interface in the help language: the label itself is replaced (the Spanish returns when help fades out) */
+          el.dataset.supOrig = text; el.lang = lang; el.dir = lang === 'ar' ? 'rtl' : 'ltr'; el.textContent = tr; el.dataset.supKey = tr; el.dataset.sup = 'r'; return;
+        }
         const s = document.createElement('span'); s.className = 'sup'; s.lang = lang; s.dir = lang === 'ar' ? 'rtl' : 'ltr'; s.textContent = tr;
         el.appendChild(s); el.dataset.sup = '1';
       });
